@@ -73,23 +73,25 @@ export default function DownloadReports() {
   // Export Stock Movements PDF
   const exportMovementsPdf = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF({ orientation: "landscape" });
       doc.setFontSize(16);
-      doc.text("Stock Movement Audit Trail", 14, 15);
+      doc.text("Stock Movement & Sales Audit Trail", 14, 15);
       doc.setFontSize(10);
       doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 22);
 
       const tableRows = movements.map((m) => [
         new Date(m.date || m.createdAt).toLocaleDateString(),
-        m.transactionType.toUpperCase(),
+        m.transactionType.toUpperCase().replace("_", " "),
         m.product?.name || "N/A",
         m.quantity,
-        m.referenceNo || "-",
+        m.customer || m.lead?.name || "-",
+        m.salesPersonName || m.salesPerson?.name || m.lead?.assignedTo?.name || "-",
+        m.invoiceNumber || m.lead?.awbNumber || m.referenceNo || "-",
         m.performedBy?.name || "System",
       ]);
 
       autoTable(doc, {
-        head: [["Date", "Type", "Product", "Qty", "Ref No", "User"]],
+        head: [["Date", "Type", "Product", "Qty", "Customer", "Sales Person", "Invoice / Ref", "Recorded By"]],
         body: tableRows,
         startY: 28,
         theme: "grid",
@@ -102,6 +104,37 @@ export default function DownloadReports() {
     } catch (err) {
       console.error(err);
       toast.error("Failed to generate PDF report");
+    }
+  };
+
+  // Export Stock Movements Excel
+  const exportMovementsExcel = () => {
+    try {
+      const data = movements.map((m) => ({
+        Date: new Date(m.date || m.createdAt).toLocaleString(),
+        "Transaction Type": m.transactionType.toUpperCase().replace("_", " "),
+        "Product Name": m.product?.name || "",
+        SKU: m.product?.sku || "",
+        Warehouse: m.warehouse?.name || "General",
+        Quantity: m.quantity,
+        "Unit Price": m.unitPrice || 0,
+        "Total Price": m.totalPrice || 0,
+        "Customer Name": m.customer || m.lead?.name || "",
+        "Customer Phone": m.customerPhone || m.lead?.phone || "",
+        "Sales Executive": m.salesPersonName || m.salesPerson?.name || m.lead?.assignedTo?.name || "",
+        "Invoice / AWB No": m.invoiceNumber || m.lead?.awbNumber || "",
+        "Reference No": m.referenceNo || "",
+        "Recorded By": m.performedBy?.name || "System",
+        Notes: m.notes || "",
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Movements_Audit");
+      XLSX.writeFile(wb, `Stock_Movement_History_${Date.now()}.xlsx`);
+      toast.success("Movement History Excel downloaded!");
+    } catch (err) {
+      toast.error("Failed to export Movement Excel report");
     }
   };
 
@@ -137,7 +170,9 @@ export default function DownloadReports() {
           <FaDownload className="text-blue-600" />
           Download Stock & Inventory Reports
         </h1>
-        <p className="text-xs text-gray-500 mt-1">Export official PDF documents and Excel datasheets for accounting and audits</p>
+        <p className="text-xs text-gray-500 mt-1">
+          Export official PDF documents and Excel datasheets with Customer, Sales Rep & Invoice tracking
+        </p>
       </div>
 
       {loading ? (
@@ -157,7 +192,7 @@ export default function DownloadReports() {
             </div>
             <button
               onClick={exportStockPdf}
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
+              className="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <FaDownload />
               <span>Download Stock PDF</span>
@@ -175,7 +210,7 @@ export default function DownloadReports() {
             </div>
             <button
               onClick={exportStockExcel}
-              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
+              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <FaDownload />
               <span>Download Stock Excel</span>
@@ -183,20 +218,38 @@ export default function DownloadReports() {
           </div>
 
           {/* Card 3: PDF Movements Audit */}
-          <div className="p-6 bg-white border border-gray-100 rounded-2xl space-y-4 hover:border-indigo-500/50 transition-all shadow-sm sm:col-span-2">
+          <div className="p-6 bg-white border border-gray-100 rounded-2xl space-y-4 hover:border-indigo-500/50 transition-all shadow-sm">
             <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">
-              <FaBoxes className="w-6 h-6" />
+              <FaFilePdf className="w-6 h-6" />
             </div>
             <div>
               <h3 className="text-base font-bold text-gray-800">Stock Movement Audit PDF Report</h3>
-              <p className="text-xs text-gray-500 mt-1">Audit log document containing all recorded Stock In, Stock Out, Purchase entries, and Adjustments.</p>
+              <p className="text-xs text-gray-500 mt-1">Audit log PDF with Customer, Sales Executive, and Invoice details for accounting and compliance.</p>
             </div>
             <button
               onClick={exportMovementsPdf}
-              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <FaDownload />
               <span>Download Movement Audit PDF</span>
+            </button>
+          </div>
+
+          {/* Card 4: Excel Movements Audit */}
+          <div className="p-6 bg-white border border-gray-100 rounded-2xl space-y-4 hover:border-blue-500/50 transition-all shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-500">
+              <FaFileExcel className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-800">Stock Movements Excel Datasheet</h3>
+              <p className="text-xs text-gray-500 mt-1">Export full history in Excel with Customer Names, Contact, Sales Person, Invoice No, and pricing.</p>
+            </div>
+            <button
+              onClick={exportMovementsExcel}
+              className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <FaDownload />
+              <span>Download Movements Excel</span>
             </button>
           </div>
         </div>

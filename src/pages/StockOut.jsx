@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { FaArrowUp, FaSave } from "react-icons/fa";
+import { FaArrowUp, FaSave, FaUser, FaUserTie, FaFileInvoice, FaPhoneAlt } from "react-icons/fa";
 
 export default function StockOut() {
   const { token } = useAuth();
@@ -11,6 +11,7 @@ export default function StockOut() {
 
   const [products, setProducts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
+  const [salesUsers, setSalesUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -20,6 +21,10 @@ export default function StockOut() {
     quantity: "",
     referenceNo: "",
     customer: "",
+    customerPhone: "",
+    salesPerson: "",
+    salesPersonName: "",
+    invoiceNumber: "",
     notes: "",
   });
 
@@ -31,9 +36,10 @@ export default function StockOut() {
     setLoading(true);
     try {
       const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
-      const [prodRes, whRes] = await Promise.all([
+      const [prodRes, whRes, userRes] = await Promise.all([
         axios.get(`${baseUrl}/stock/products`, { headers: { Authorization: `Bearer ${token}` } }),
         axios.get(`${baseUrl}/stock/warehouses`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${baseUrl}/users`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: { data: { users: [] } } })),
       ]);
 
       if (prodRes.data.status === "success") {
@@ -43,12 +49,27 @@ export default function StockOut() {
         }
       }
       if (whRes.data.status === "success") setWarehouses(whRes.data.data);
+      
+      const fetchedUsers = userRes.data?.data?.users || userRes.data?.data || [];
+      if (Array.isArray(fetchedUsers)) {
+        setSalesUsers(fetchedUsers);
+      }
     } catch (err) {
       console.error(err);
       toast.error("Failed to load products/warehouses");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSalesPersonChange = (e) => {
+    const selectedId = e.target.value;
+    const foundUser = salesUsers.find((u) => u._id === selectedId);
+    setFormData((prev) => ({
+      ...prev,
+      salesPerson: selectedId,
+      salesPersonName: foundUser ? foundUser.name : "",
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -74,6 +95,10 @@ export default function StockOut() {
         quantity: Number(formData.quantity),
         referenceNo: formData.referenceNo || `OUT-${Date.now()}`,
         customer: formData.customer || undefined,
+        customerPhone: formData.customerPhone || undefined,
+        salesPerson: formData.salesPerson || undefined,
+        salesPersonName: formData.salesPersonName || undefined,
+        invoiceNumber: formData.invoiceNumber || undefined,
         notes: formData.notes || "Stock Out Entry",
       };
 
@@ -83,7 +108,7 @@ export default function StockOut() {
 
       if (res.data.status === "success") {
         toast.success("Stock Out entry saved!");
-        navigate("/stock/availability");
+        navigate("/stock/history");
       }
     } catch (err) {
       console.error(err);
@@ -103,7 +128,7 @@ export default function StockOut() {
           Stock Out Entry
         </h1>
         <p className="text-xs text-gray-500 mt-1">
-          Record outgoing stock dispatches, sales fulfillments, and outward transfers
+          Record outgoing stock dispatches with customer, sales executive, and invoice info
         </p>
       </div>
 
@@ -159,12 +184,15 @@ export default function StockOut() {
             </div>
           </div>
 
+          {/* Customer Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Customer / Recipient Department</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                <FaUser className="text-gray-400 text-[10px]" /> Customer / Client Name
+              </label>
               <input
                 type="text"
-                placeholder="e.g. Sales Division / Customer Name"
+                placeholder="e.g. Ramesh Kumar"
                 value={formData.customer}
                 onChange={(e) => setFormData({ ...formData, customer: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
@@ -172,15 +200,72 @@ export default function StockOut() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Reference / Dispatch Order No.</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                <FaPhoneAlt className="text-gray-400 text-[10px]" /> Customer Contact Number
+              </label>
               <input
                 type="text"
-                placeholder="e.g. DO-77890"
-                value={formData.referenceNo}
-                onChange={(e) => setFormData({ ...formData, referenceNo: e.target.value })}
+                placeholder="e.g. +91 9876543210"
+                value={formData.customerPhone}
+                onChange={(e) => setFormData({ ...formData, customerPhone: e.target.value })}
                 className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
               />
             </div>
+          </div>
+
+          {/* Sales Person & Invoice Number */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                <FaUserTie className="text-gray-400 text-[10px]" /> Sales Executive
+              </label>
+              {salesUsers.length > 0 ? (
+                <select
+                  value={formData.salesPerson}
+                  onChange={handleSalesPersonChange}
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
+                >
+                  <option value="">Select Sales Person (Optional)</option>
+                  {salesUsers.map((u) => (
+                    <option key={u._id} value={u._id}>
+                      {u.name} ({u.role})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  placeholder="e.g. Amit Sharma (Sales Rep)"
+                  value={formData.salesPersonName}
+                  onChange={(e) => setFormData({ ...formData, salesPersonName: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
+                <FaFileInvoice className="text-gray-400 text-[10px]" /> Invoice / Bill Number
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. INV-2026-0045"
+                value={formData.invoiceNumber}
+                onChange={(e) => setFormData({ ...formData, invoiceNumber: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Reference / Dispatch Order No.</label>
+            <input
+              type="text"
+              placeholder="e.g. DO-77890"
+              value={formData.referenceNo}
+              onChange={(e) => setFormData({ ...formData, referenceNo: e.target.value })}
+              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
+            />
           </div>
 
           <div>
@@ -198,7 +283,7 @@ export default function StockOut() {
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-2 transition-all disabled:opacity-50"
+              className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
@@ -215,3 +300,4 @@ export default function StockOut() {
     </div>
   );
 }
+
