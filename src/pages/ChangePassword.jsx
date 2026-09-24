@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { FaKey, FaLock, FaSave } from "react-icons/fa";
 
 export default function ChangePassword() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const [formData, setFormData] = useState({
     currentPassword: "",
     newPassword: "",
@@ -35,8 +35,11 @@ export default function ChangePassword() {
       );
 
       if (res.data.status === "success") {
-        toast.success("Password updated successfully!");
+        toast.success("Password updated successfully! Logging out...");
         setFormData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+        setTimeout(() => {
+          if (logout) logout();
+        }, 1200);
       }
     } catch (err) {
       console.error(err);
