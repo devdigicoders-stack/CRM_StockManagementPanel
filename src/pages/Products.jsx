@@ -77,24 +77,38 @@ export default function Products() {
   const handleDelete = async (id, name) => {
     const result = await Swal.fire({
       title: "Delete Product?",
-      text: `Are you sure you want to delete ${name}?`,
+      text: `Are you sure you want to delete ${name}? A deletion request will be sent for Admin approval.`,
+      input: "text",
+      inputPlaceholder: "Enter reason for deletion (optional)...",
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#ef4444",
       cancelButtonColor: "#64748b",
-      confirmButtonText: "Yes, Delete"
+      confirmButtonText: "Submit Delete Request",
     });
 
     if (result.isConfirmed) {
       try {
         const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
-        await axios.delete(`${baseUrl}/stock/products/${id}`, {
+        const reason = result.value || "";
+        const res = await axios.delete(`${baseUrl}/stock/products/${id}`, {
+          data: { reason },
           headers: { Authorization: `Bearer ${token}` }
         });
-        toast.success("Product deleted successfully");
+
+        if (res.data.isPendingApproval) {
+          Swal.fire({
+            icon: "info",
+            title: "Request Sent to SuperAdmin",
+            text: res.data.message || "Deletion request submitted for Admin approval. Item will be deleted once approved.",
+            confirmButtonColor: "#3B82F6"
+          });
+        } else {
+          toast.success(res.data.message || "Product deleted successfully");
+        }
         fetchProducts();
       } catch (err) {
-        toast.error("Failed to delete product");
+        toast.error(err.response?.data?.message || "Failed to process deletion request");
       }
     }
   };

@@ -100,24 +100,38 @@ export default function Categories() {
   const handleDelete = async (id, name) => {
     const res = await Swal.fire({
       title: "Delete Category?",
-      text: `Are you sure you want to delete ${name}?`,
+      text: `Are you sure you want to delete ${name}? A deletion request will be sent for Admin approval.`,
+      input: "text",
+      inputPlaceholder: "Enter reason for deletion (optional)...",
       icon: "warning",
       showCancelButton: true,
       confirmButtonColor: "#ef4444",
       cancelButtonColor: "#64748b",
-      confirmButtonText: "Yes, Delete",
+      confirmButtonText: "Submit Delete Request",
     });
 
     if (res.isConfirmed) {
       try {
         const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
-        await axios.delete(`${baseUrl}/stock/categories/${id}`, {
+        const reason = res.value || "";
+        const apiRes = await axios.delete(`${baseUrl}/stock/categories/${id}`, {
+          data: { reason },
           headers: { Authorization: `Bearer ${token}` },
         });
-        toast.success("Category deleted");
+
+        if (apiRes.data.isPendingApproval) {
+          Swal.fire({
+            icon: "info",
+            title: "Request Sent to SuperAdmin",
+            text: apiRes.data.message || "Deletion request submitted for Admin approval. Category will be deleted once approved.",
+            confirmButtonColor: "#3B82F6"
+          });
+        } else {
+          toast.success(apiRes.data.message || "Category deleted");
+        }
         fetchCategories();
       } catch (err) {
-        toast.error("Failed to delete category");
+        toast.error(err.response?.data?.message || "Failed to delete category");
       }
     }
   };

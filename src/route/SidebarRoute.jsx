@@ -36,6 +36,7 @@ const StockAdjustment = React.lazy(() => import("../pages/StockAdjustment"));
 const StockAvailability = React.lazy(() => import("../pages/StockAvailability"));
 const LowStockAlerts = React.lazy(() => import("../pages/LowStockAlerts"));
 const StockHistory = React.lazy(() => import("../pages/StockHistory"));
+const DeleteRequestsHistory = React.lazy(() => import("../pages/DeleteRequestsHistory"));
 const InventoryReports = React.lazy(() => import("../pages/InventoryReports"));
 const DownloadReports = React.lazy(() => import("../pages/DownloadReports"));
 const ImportExportProducts = React.lazy(() => import("../pages/ImportExportProducts"));
@@ -75,6 +76,7 @@ export const sidebarNavigation = [
       { name: "Stock Availability", path: "/stock/availability", icon: FaBoxes, component: StockAvailability },
       { name: "Low Stock Alerts", path: "/stock/low-alerts", icon: FaExclamationTriangle, component: LowStockAlerts },
       { name: "Stock History", path: "/stock/history", icon: FaHistory, component: StockHistory },
+      { name: "Deletion Requests & History", path: "/stock/delete-requests", icon: FaHistory, component: DeleteRequestsHistory },
     ]
   },
   {
