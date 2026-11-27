@@ -3,7 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { FaArrowUp, FaSave, FaUser, FaUserTie, FaFileInvoice, FaPhoneAlt } from "react-icons/fa";
+import { FaArrowUp, FaSave, FaUser, FaUserTie, FaFileInvoice, FaPhoneAlt, FaBox } from "react-icons/fa";
+import SearchableSelect from "../components/SearchableSelect";
 
 export default function StockOut() {
   const { token } = useAuth();
@@ -12,6 +13,7 @@ export default function StockOut() {
   const [products, setProducts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [salesUsers, setSalesUsers] = useState([]);
+  const [salesSearch, setSalesSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -39,7 +41,7 @@ export default function StockOut() {
       const [prodRes, whRes, userRes] = await Promise.all([
         axios.get(`${baseUrl}/stock/products`, { headers: { Authorization: `Bearer ${token}` } }),
         axios.get(`${baseUrl}/stock/warehouses`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${baseUrl}/users`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: { data: { users: [] } } })),
+        axios.get(`${baseUrl}/users/sales-list?includeRoles=sales,branchManager,admin`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: { data: { users: [] } } })),
       ]);
 
       if (prodRes.data.status === "success") {
@@ -71,6 +73,16 @@ export default function StockOut() {
       salesPersonName: foundUser ? foundUser.name : "",
     }));
   };
+
+  const filteredSalesUsers = salesUsers.filter((u) => {
+    if (!salesSearch) return true;
+    const q = salesSearch.toLowerCase();
+    return (
+      u.name?.toLowerCase().includes(q) ||
+      u.role?.toLowerCase().includes(q) ||
+      u.email?.toLowerCase().includes(q)
+    );
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -120,6 +132,22 @@ export default function StockOut() {
 
   const selectedProduct = products.find((p) => p._id === formData.productId);
 
+  const productOptions = products.map((p) => {
+    const isOutOfStock = Number(p.currentStock || 0) <= 0;
+    return {
+      value: p._id,
+      label: p.name,
+      subLabel: `SKU: ${p.sku}${p.category?.name ? ` • ${p.category.name}` : ""}${
+        p.brand?.name ? ` • ${p.brand.name}` : ""
+      }`,
+      badge: `${p.currentStock || 0} ${p.unit?.shortName || "units"}`,
+      badgeColor: isOutOfStock
+        ? "bg-red-50 text-red-600 border border-red-200"
+        : "bg-emerald-50 text-emerald-700 border border-emerald-200",
+      searchKey: `${p.name} ${p.sku} ${p.category?.name || ""} ${p.brand?.name || ""}`,
+    };
+  });
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
@@ -139,19 +167,27 @@ export default function StockOut() {
       ) : (
         <form onSubmit={handleSubmit} className="bg-white border border-gray-100 rounded-xl p-6 shadow-sm space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">Select Product *</label>
-            <select
-              required
+            <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center justify-between">
+              <span>Select Product *</span>
+              {selectedProduct && (
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Available:{" "}
+                  <strong className={Number(selectedProduct.currentStock || 0) > 0 ? "text-emerald-600" : "text-rose-600"}>
+                    {selectedProduct.currentStock || 0} {selectedProduct.unit?.shortName || "units"}
+                  </strong>
+                </span>
+              )}
+            </label>
+            <SearchableSelect
+              options={productOptions}
               value={formData.productId}
-              onChange={(e) => setFormData({ ...formData, productId: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
-            >
-              {products.map((p) => (
-                <option key={p._id} value={p._id}>
-                  {p.name} ({p.sku}) - Available Stock: {p.currentStock} {p.unit?.shortName || "units"}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setFormData((prev) => ({ ...prev, productId: val }))}
+              placeholder="Search product by name, SKU, brand..."
+              defaultLabel="Select Product"
+              icon={FaBox}
+              required={true}
+              focusColor="rose"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -216,22 +252,57 @@ export default function StockOut() {
           {/* Sales Person & Invoice Number */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                <FaUserTie className="text-gray-400 text-[10px]" /> Sales Executive
+              <label className="block text-xs font-semibold text-gray-700 mb-1 flex items-center justify-between">
+                <span className="flex items-center gap-1">
+                  <FaUserTie className="text-gray-400 text-[10px]" /> Sales Executive / Rep
+                </span>
+                {salesUsers.length > 0 && (
+                  <span className="text-[10px] text-gray-400 font-normal">
+                    {filteredSalesUsers.length} available
+                  </span>
+                )}
               </label>
               {salesUsers.length > 0 ? (
-                <select
-                  value={formData.salesPerson}
-                  onChange={handleSalesPersonChange}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white"
-                >
-                  <option value="">Select Sales Person (Optional)</option>
-                  {salesUsers.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.name} ({u.role})
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-1.5">
+                  {salesUsers.length > 6 && (
+                    <input
+                      type="text"
+                      placeholder="Search by name, email or role..."
+                      value={salesSearch}
+                      onChange={(e) => setSalesSearch(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs text-gray-700 placeholder-gray-400 focus:outline-none focus:border-rose-500"
+                    />
+                  )}
+                  <select
+                    value={formData.salesPerson}
+                    onChange={handleSalesPersonChange}
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-rose-500 focus:bg-white cursor-pointer"
+                  >
+                    <option value="">Select Sales Person (Optional)</option>
+                    {filteredSalesUsers.filter((u) => u.role === "sales").length > 0 && (
+                      <optgroup label="Sales Executives">
+                        {filteredSalesUsers
+                          .filter((u) => u.role === "sales")
+                          .map((u) => (
+                            <option key={u._id} value={u._id}>
+                              {u.name} (sales)
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                    {filteredSalesUsers.filter((u) => u.role !== "sales").length > 0 && (
+                      <optgroup label="Branch Managers & Admins">
+                        {filteredSalesUsers
+                          .filter((u) => u.role !== "sales")
+                          .map((u) => (
+                            <option key={u._id} value={u._id}>
+                              {u.name} ({u.role})
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
               ) : (
                 <input
                   type="text"
