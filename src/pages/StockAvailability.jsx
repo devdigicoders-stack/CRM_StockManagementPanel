@@ -38,6 +38,13 @@ export default function StockAvailability() {
     }
   };
 
+  const getProductTotalStock = (p) => {
+    if (Array.isArray(p.warehouseStock) && p.warehouseStock.length > 0) {
+      return p.warehouseStock.reduce((sum, w) => sum + (Number(w.quantity) || 0), 0);
+    }
+    return Number(p.currentStock) || 0;
+  };
+
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
       p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -50,11 +57,12 @@ export default function StockAvailability() {
       );
     }
 
+    const totalStock = getProductTotalStock(p);
     let matchesStatus = true;
     if (statusFilter === "low") {
-      matchesStatus = p.currentStock <= p.minStockLevel && p.currentStock > 0;
+      matchesStatus = totalStock <= p.minStockLevel && totalStock > 0;
     } else if (statusFilter === "out") {
-      matchesStatus = p.currentStock <= 0;
+      matchesStatus = totalStock <= 0;
     }
 
     return matchesSearch && matchesWarehouse && matchesStatus;
@@ -121,8 +129,9 @@ export default function StockAvailability() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProducts.length > 0 ? (
             filteredProducts.map((p) => {
-              const isLow = p.currentStock <= p.minStockLevel;
-              const isOut = p.currentStock <= 0;
+              const totalStock = getProductTotalStock(p);
+              const isLow = totalStock <= p.minStockLevel;
+              const isOut = totalStock <= 0;
 
               return (
                 <div key={p._id} className="bg-white border border-gray-100 rounded-xl p-5 shadow-sm space-y-4 hover:shadow-md transition-all">
@@ -148,7 +157,7 @@ export default function StockAvailability() {
                         isOut ? "text-rose-600" : isLow ? "text-amber-500" : "text-emerald-600"
                       }`}
                     >
-                      {p.currentStock} {p.unit?.shortName || "units"}
+                      {totalStock} {p.unit?.shortName || "units"}
                     </span>
                   </div>
 
@@ -159,7 +168,7 @@ export default function StockAvailability() {
                         {p.warehouseStock.map((w, idx) => (
                           <div key={idx} className="flex items-center justify-between text-[11px] text-gray-600 bg-gray-50 px-2.5 py-1 rounded-lg">
                             <span>{w.warehouse?.name || "Unassigned"}</span>
-                            <span className="font-bold text-gray-800">{w.quantity}</span>
+                            <span className={`font-bold ${Number(w.quantity) < 0 ? "text-rose-600" : "text-gray-800"}`}>{w.quantity}</span>
                           </div>
                         ))}
                       </div>
